@@ -1,0 +1,235 @@
+```html
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, user-scalable=no">
+    <title>我的口袋实验室</title>
+    <style>
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+        }
+        body {
+            font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, 'Helvetica Neue', Arial, sans-serif;
+            background: linear-gradient(135deg, #e0f7fa 0%, #bbdefb 100%);
+            min-height: 100vh;
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            padding: 20px;
+        }
+        h1 {
+            color: #006064;
+            margin-bottom: 20px;
+            font-size: 24px;
+            text-shadow: 0 1px 2px rgba(0,0,0,0.1);
+        }
+        #canvas {
+            background: rgba(255, 255, 255, 0.9);
+            border-radius: 16px;
+            box-shadow: 0 8px 32px rgba(0, 97, 100, 0.2);
+            margin-bottom: 20px;
+            max-width: 100%;
+        }
+        .controls {
+            background: rgba(255, 255, 255, 0.8);
+            padding: 20px;
+            border-radius: 16px;
+            box-shadow: 0 8px 32px rgba(0, 97, 100, 0.15);
+            width: 100%;
+            max-width: 500px;
+            backdrop-filter: blur(10px);
+        }
+        .control-group {
+            margin-bottom: 20px;
+        }
+        label {
+            display: block;
+            color: #006064;
+            font-weight: 500;
+            margin-bottom: 8px;
+            font-size: 14px;
+        }
+        input[type="range"] {
+            width: 100%;
+            height: 6px;
+            background: #e0f2f1;
+            border-radius: 3px;
+            outline: none;
+            -webkit-appearance: none;
+            appearance: none;
+        }
+        input[type="range"]::-webkit-slider-thumb {
+            -webkit-appearance: none;
+            appearance: none;
+            width: 20px;
+            height: 20px;
+            background: #00838f;
+            border-radius: 50%;
+            cursor: pointer;
+            box-shadow: 0 2px 8px rgba(0, 131, 143, 0.4);
+        }
+        input[type="range"]::-moz-range-thumb {
+            width: 20px;
+            height: 20px;
+            background: #00838f;
+            border-radius: 50%;
+            cursor: pointer;
+            border: none;
+            box-shadow: 0 2px 8px rgba(0, 131, 143, 0.4);
+        }
+        .value-display {
+            text-align: right;
+            color: #006064;
+            font-size: 12px;
+            margin-top: 4px;
+            font-weight: 500;
+        }
+        .info {
+            text-align: center;
+            color: #00838f;
+            font-size: 12px;
+            margin-top: 10px;
+            opacity: 0.8;
+        }
+    </style>
+</head>
+<body>
+    <h1>我的口袋实验室</h1>
+    <canvas id="canvas" width="350" height="200"></canvas>
+    
+    <div class="controls">
+        <div class="control-group">
+            <label for="amplitude">幅值调节</label>
+            <input type="range" id="amplitude" min="10" max="80" value="40" step="1">
+            <div class="value-display">当前幅值: <span id="ampValue">40</span></div>
+        </div>
+        
+        <div class="control-group">
+            <label for="sampleLength">采样长度</label>
+            <input type="range" id="sampleLength" min="50" max="300" value="200" step="10">
+            <div class="value-display">当前长度: <span id="lengthValue">200</span></div>
+        </div>
+        
+        <div class="info">拖动滑块实时观察波形变化</div>
+    </div>
+
+    <script>
+        const canvas = document.getElementById('canvas');
+        const ctx = canvas.getContext('2d');
+        const ampSlider = document.getElementById('amplitude');
+        const lengthSlider = document.getElementById('sampleLength');
+        const ampValue = document.getElementById('ampValue');
+        const lengthValue = document.getElementById('lengthValue');
+        
+        let amplitude = 40;
+        let sampleLength = 200;
+        let offset = 0;
+        
+        // 设置画布尺寸
+        function resizeCanvas() {
+            const rect = canvas.getBoundingClientRect();
+            canvas.width = rect.width * window.devicePixelRatio;
+            canvas.height = rect.height * window.devicePixelRatio;
+            ctx.scale(window.devicePixelRatio, window.devicePixelRatio);
+            canvas.style.width = rect.width + 'px';
+            canvas.style.height = rect.height + 'px';
+        }
+        
+        // 绘制网格
+        function drawGrid() {
+            ctx.strokeStyle = 'rgba(0, 131, 143, 0.1)';
+            ctx.lineWidth = 1;
+            
+            // 横线
+            for (let i = 0; i <= canvas.height; i += 20) {
+                ctx.beginPath();
+                ctx.moveTo(0, i);
+                ctx.lineTo(canvas.width, i);
+                ctx.stroke();
+            }
+            
+            // 竖线
+            for (let i = 0; i <= canvas.width; i += 20) {
+                ctx.beginPath();
+                ctx.moveTo(i, 0);
+                ctx.lineTo(i, canvas.height);
+                ctx.stroke();
+            }
+        }
+        
+        // 绘制坐标轴
+        function drawAxes() {
+            ctx.strokeStyle = '#00838f';
+            ctx.lineWidth = 2;
+            
+            // X轴
+            ctx.beginPath();
+            ctx.moveTo(0, canvas.height / 2);
+            ctx.lineTo(canvas.width, canvas.height / 2);
+            ctx.stroke();
+            
+            // Y轴
+            ctx.beginPath();
+            ctx.moveTo(canvas.width / 2, 0);
+            ctx.lineTo(canvas.width / 2, canvas.height);
+            ctx.stroke();
+        }
+        
+        // 绘制正弦波
+        function drawWave() {
+            ctx.clearRect(0, 0, canvas.width, canvas.height);
+            drawGrid();
+            drawAxes();
+            
+            ctx.strokeStyle = '#006064';
+            ctx.lineWidth = 3;
+            ctx.beginPath();
+            
+            const centerY = canvas.height / 2;
+            const centerX = canvas.width / 2;
+            
+            for (let x = 0; x < sampleLength; x++) {
+                const y = centerY - amplitude * Math.sin((x + offset) * 0.05);
+                if (x === 0) {
+                    ctx.moveTo(centerX - sampleLength/2 + x, y);
+                } else {
+                    ctx.lineTo(centerX - sampleLength/2 + x, y);
+                }
+            }
+            
+            ctx.stroke();
+            offset += 2;
+        }
+        
+        // 动画循环
+        function animate() {
+            drawWave();
+            requestAnimationFrame(animate);
+        }
+        
+        // 事件监听
+        ampSlider.addEventListener('input', (e) => {
+            amplitude = parseInt(e.target.value);
+            ampValue.textContent = amplitude;
+        });
+        
+        lengthSlider.addEventListener('input', (e) => {
+            sampleLength = parseInt(e.target.value);
+            lengthValue.textContent = sampleLength;
+        });
+        
+        // 初始化
+        resizeCanvas();
+        animate();
+        
+        // 响应式处理
+        window.addEventListener('resize', () => {
+            resizeCanvas();
+        });
+    </script>
+</body>
+</html>
+```
